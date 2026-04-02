@@ -7,12 +7,14 @@ import { useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { Sidebar } from './components/Sidebar';
 import { Navbar } from './components/Navbar';
+import { SortyxWidget } from './components/SortyxWidget';
 import { Dashboard } from './pages/Dashboard';
 import { Devices } from './pages/Devices';
 import { Monitoring } from './pages/Monitoring';
 import { Alerts } from './pages/Alerts';
 import { Reports } from './pages/Reports';
 import { Admin } from './pages/Admin';
+import { SortyxAI } from './pages/SortyxAI';
 import { Login } from './pages/Login';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { cn } from './lib/utils';
@@ -59,11 +61,15 @@ function AppContent() {
             <Route path="/monitoring" element={<Monitoring />} />
             <Route path="/alerts" element={<Alerts />} />
             <Route path="/reports" element={<Reports />} />
+            <Route path="/ai" element={<SortyxAI />} />
             <Route path="/admin" element={user.role === 'admin' ? <Admin /> : <Navigate to="/" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </div>
       </main>
+
+      {/* Quick Access AI Twin */}
+      <SortyxWidget sidebarCollapsed={collapsed} />
     </div>
   );
 }

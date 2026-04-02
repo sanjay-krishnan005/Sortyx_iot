@@ -51,7 +51,7 @@ export const Login: React.FC = () => {
 
       <div className="max-w-md w-full space-y-8 relative z-10">
         <div className="text-center flex flex-col items-center">
-          <Logo className="mb-6 scale-125" />
+          <Logo variant="full" className="mb-6 w-full max-w-xs h-20" />
           <p className="text-slate-400 mt-2">Smart Bin Monitoring System</p>
         </div>
 

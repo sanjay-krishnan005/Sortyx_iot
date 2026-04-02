@@ -2,6 +2,7 @@ import express from "express";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import { initializeApp } from "firebase/app";
+import { GoogleGenAI } from '@google/genai';
 import { getFirestore, doc, getDoc, setDoc, collection } from "firebase/firestore";
 import firebaseConfig from "./firebase-applet-config.json";
 
@@ -80,6 +81,93 @@ async function startServer() {
     } catch (error) {
       console.error("Telemetry processing error:", error);
       res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // AI Proxy Endpoint - server-side calls to Google GenAI (keeps API key secret)
+  app.post('/api/ai', async (req, res) => {
+    const serverKey = process.env.SORTYX_AI_SERVER_KEY || 'dev_sortyx_ai_key';
+    const provided = (req.headers['x-sortyx-ai-key'] as string) || '';
+
+    // In production require the server key; in development allow calls without it
+    if (process.env.NODE_ENV === 'production' && provided !== serverKey) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const { input, context } = req.body || {};
+    if (!input) return res.status(400).json({ error: 'Missing input' });
+
+    try {
+      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+
+      const prompt = `Context: ${context || ''}\n\nUser Question: ${input}`;
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-3-flash-preview',
+        contents: [
+          {
+            role: 'user',
+            parts: [{ text: prompt }]
+          }
+        ],
+        config: {
+          systemInstruction: "You are Sortyx AI, a specialized AI twin for a smart waste management system. Be professional, helpful, and concise. If a bin is full or battery is low, mention it specifically. Use the provided context to answer accurately."
+        }
+      });
+
+      // The response may expose text in different shapes depending on SDK version
+      const text = (response as any).text || (response as any)?.candidates?.[0]?.content?.[0]?.text || '';
+
+      res.json({ text });
+    } catch (error) {
+      console.error('AI proxy error:', error);
+      res.status(500).json({ error: 'AI proxy error' });
+    }
+  });
+
+  // Streaming AI Proxy Endpoint - returns chunked response for progressive rendering
+  app.post('/api/ai/stream', async (req, res) => {
+    const serverKey = process.env.SORTYX_AI_SERVER_KEY || 'dev_sortyx_ai_key';
+    const provided = (req.headers['x-sortyx-ai-key'] as string) || '';
+
+    if (process.env.NODE_ENV === 'production' && provided !== serverKey) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const { input, context } = req.body || {};
+    if (!input) return res.status(400).json({ error: 'Missing input' });
+
+    try {
+      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+      const prompt = `Context: ${context || ''}\n\nUser Question: ${input}`;
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-3-flash-preview',
+        contents: [
+          { role: 'user', parts: [{ text: prompt }] }
+        ],
+        config: {
+          systemInstruction: "You are Sortyx AI, a specialized AI twin for a smart waste management system. Be professional, helpful, and concise. If a bin is full or battery is low, mention it specifically. Use the provided context to answer accurately."
+        }
+      });
+
+      const text = (response as any).text || (response as any)?.candidates?.[0]?.content?.[0]?.text || '';
+
+      // Stream the text to the client in chunks
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.setHeader('Transfer-Encoding', 'chunked');
+      res.writeHead(200);
+
+      const chunkSize = 80; // characters per chunk
+      for (let i = 0; i < text.length; i += chunkSize) {
+        const chunk = text.slice(i, i + chunkSize);
+        res.write(chunk);
+      }
+
+      res.end();
+    } catch (error) {
+      console.error('AI stream proxy error:', error);
+      res.status(500).json({ error: 'AI proxy error' });
     }
   });
 

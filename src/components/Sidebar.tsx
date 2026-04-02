@@ -9,7 +9,8 @@ import {
   ChevronLeft, 
   ChevronRight,
   LogOut,
-  User
+  User,
+  Sparkles
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 
@@ -27,6 +28,7 @@ const menuItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, path: '/' },
   { id: 'devices', label: 'Devices', icon: Smartphone, path: '/devices' },
   { id: 'monitoring', label: 'Monitoring', icon: Activity, path: '/monitoring' },
+  { id: 'ai', label: 'Sortyx AI', icon: Sparkles, path: '/ai' },
   { id: 'alerts', label: 'Alerts', icon: Bell, path: '/alerts' },
   { id: 'reports', label: 'Reports', icon: FileText, path: '/reports' },
   { id: 'admin', label: 'Admin Panel', icon: Settings, path: '/admin' },
@@ -58,7 +60,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, setCollapsed, activ
       )}
     >
       <div className="p-6 flex items-center justify-center">
-        <Logo className={collapsed ? 'h-10' : 'h-14'} />
+        {/* Show full banner when expanded; show compact mark when collapsed */}
+        {collapsed ? (
+          <Logo variant="mark" />
+        ) : (
+          <Logo variant="full" className="w-full max-w-[160px] h-10 object-contain" showText={false} />
+        )}
       </div>
 
       <nav className="flex-1 px-3 mt-4 space-y-1">
