@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-purple: #0f0a19;
+  --color-brand-primary: #6d44b8;
+  --color-brand-accent: #2a9eb0;
+  --color-brand-gradient-start: #4a72b2;
+  --color-brand-gradient-end: #7c52a5;
+  --color-brand-surface: #1a1425;
+}
+
+@layer base {
+  body {
+    @apply bg-brand-purple text-slate-100;
+  }
+}
