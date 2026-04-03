@@ -6,3 +6,4 @@ coverage/
 *.log
 .env*
 !.env.example
+sortyx_iot_zip.zip

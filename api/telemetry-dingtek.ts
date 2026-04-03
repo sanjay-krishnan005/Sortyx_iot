@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { initializeApp, getApps } from 'firebase/app';
-import { getFirestore, doc, getDoc, setDoc, collection } from 'firebase/firestore';
+import { getFirestore, doc, setDoc, collection, query, where, getDocs } from 'firebase/firestore';
 
 // ---------------------------------------------------------------
 // DingTek GS501 Ultrasonic Bin Sensor — Adapter Route
@@ -84,18 +84,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const db = getDb();
 
-    // In Sortyx Device Management, register the device using the DingTek devEUI as the name
-    // so we can look it up. Or use a custom field — for now we search by devEUI in name.
-    const deviceRef = doc(db, 'devices', devEUI);
-    const deviceDoc = await getDoc(deviceRef);
+    // Look up device by devEUI field (stored when registering device in Sortyx UI)
+    const q = query(collection(db, 'devices'), where('devEUI', '==', devEUI));
+    const snapshot = await getDocs(q);
 
-    if (!deviceDoc.exists()) {
-      console.warn(`DingTek device not found: ${devEUI}`);
-      return res.status(404).json({ error: `Device ${devEUI} not registered in Sortyx` });
+    if (snapshot.empty) {
+      console.warn(`DingTek devEUI not found in Sortyx: ${devEUI}`);
+      return res.status(404).json({
+        error: `Device "${devEUI}" not registered. Add it in Sortyx Device Management with this devEUI.`,
+      });
     }
 
+    const deviceDoc = snapshot.docs[0];
     const deviceData = deviceDoc.data();
-    const binHeight = deviceData?.height || 100;
+    const deviceId = deviceDoc.id;
+    const binHeight: number = deviceData?.height || 100;
 
     const fillLevel = calculateFillLevel(sensorData.distance, binHeight);
 
@@ -106,14 +109,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const temperature = sensorData.temperature ?? 25;
 
-    // Save telemetry
+    // Save telemetry — Monitoring page updates instantly via onSnapshot
     await setDoc(doc(collection(db, 'telemetry')), {
-      deviceId: devEUI,
+      deviceId,
       fillLevel,
       batteryLevel,
       temperature,
       ownerId: deviceData.ownerId,
       timestamp: body.time || new Date().toISOString(),
+      source: 'dingtek',
+      devEUI,
     });
 
     // Auto-alerts
@@ -121,7 +126,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       await setDoc(doc(collection(db, 'alerts')), {
         time: new Date().toISOString(),
         device: deviceData.name,
-        deviceId: devEUI,
+        deviceId,
         type: 'Full',
         severity: 'critical',
         status: 'open',
@@ -133,7 +138,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       await setDoc(doc(collection(db, 'alerts')), {
         time: new Date().toISOString(),
         device: deviceData.name,
-        deviceId: devEUI,
+        deviceId,
         type: 'Battery',
         severity: 'warning',
         status: 'open',
@@ -141,7 +146,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    return res.status(200).json({ status: 'received', fillLevel, batteryLevel });
+    return res.status(200).json({ status: 'received', device: deviceData.name, fillLevel, batteryLevel });
   } catch (err) {
     console.error('DingTek handler error:', err);
     return res.status(500).json({ error: 'Internal server error' });

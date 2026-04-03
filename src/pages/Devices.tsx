@@ -22,13 +22,15 @@ export const Devices: React.FC = () => {
   const [success, setSuccess] = useState(false);
 
   // Form state
-  const [formData, setFormData] = useState({
-    name: '',
-    location: '',
-    height: '',
-    depth: '',
-    syncInterval: '30'
-  });
+ const [formData, setFormData] = useState({
+  name: '',
+  location: '',
+  height: '',
+  depth: '',
+  syncInterval: '30',
+  devEUI: '',          // ← ADD THIS — DingTek device EUI
+  connectionType: 'wifi' // ← ADD THIS — wifi | lorawan | dingtek
+});
 
   useEffect(() => {
     if (!user) return;
@@ -89,11 +91,14 @@ export const Devices: React.FC = () => {
         syncInterval: parseInt(formData.syncInterval),
         status: 'active',
         ownerId: user.uid,
-        createdAt: serverTimestamp()
+        createdAt: serverTimestamp(),
+        connectionType: formData.connectionType,               // ← ADD
+        ...(formData.devEUI ? { devEUI: formData.devEUI } : {}), // ← ADD (only if provided)
       });
       
       await logAction(user, 'Device Added', `Added device: ${formData.name} at ${formData.location}`);
-      
+      setFormData({ name: '', location: '', height: '', depth: '', syncInterval: '30', devEUI: '', connectionType: 'wifi' });
+
       setSuccess(true);
       setTimeout(() => {
         setIsModalOpen(false);
@@ -216,6 +221,39 @@ export const Devices: React.FC = () => {
                 <option value="60" className="bg-brand-surface">60 Seconds</option>
                 <option value="300" className="bg-brand-surface">5 Minutes</option>
               </select>
+              {/* Connection Type selector */}
+            <div className="space-y-1.5">
+              <label className="text-sm font-semibold text-slate-300">Connection Type</label>
+              <select
+                value={formData.connectionType}
+                onChange={(e) => setFormData({...formData, connectionType: e.target.value})}
+                className="w-full px-4 py-2 bg-white/5 border border-white/10 rounded-lg outline-none focus:ring-2 focus:ring-brand-primary/20 text-white"
+              >
+                <option value="wifi" className="bg-brand-surface">WiFi / 5G</option>
+                <option value="lorawan" className="bg-brand-surface">LoRaWAN (TTN)</option>
+                <option value="dingtek" className="bg-brand-surface">DingTek GS501</option>
+              </select>
+            </div>
+
+            {/* DevEUI field — only shown for DingTek or LoRaWAN */}
+            {(formData.connectionType === 'dingtek' || formData.connectionType === 'lorawan') && (
+              <div className="space-y-1.5">
+                <label className="text-sm font-semibold text-slate-300">
+                  Device EUI <span className="text-slate-500 font-normal">(printed on sensor label)</span>
+                </label>
+                <input
+                  type="text"
+                  value={formData.devEUI}
+                  onChange={(e) => setFormData({...formData, devEUI: e.target.value.toUpperCase()})}
+                  placeholder="e.g. A84041FFFF123456"
+                  className="w-full px-4 py-2 bg-white/5 border border-white/10 rounded-lg outline-none focus:ring-2 focus:ring-brand-primary/20 text-white placeholder:text-slate-600 font-mono text-sm"
+                />
+                <p className="text-xs text-slate-500">
+                  Found on the sticker on your DingTek device. Example: A84041FFFF123456
+                </p>
+              </div>
+            )}
+
             </div>
             <div className="pt-4 flex gap-3">
               <button 
