@@ -2,6 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { User as UserIcon, Mail, Shield, Trash2, Plus, Search, CheckCircle2, Activity } from 'lucide-react';
 import { db } from '../firebase';
 import { collection, onSnapshot, query, addDoc, deleteDoc, doc, serverTimestamp, orderBy, limit } from 'firebase/firestore';
+
+declare global {
+  interface ImportMetaEnv {
+    readonly VITE_TELEMETRY_API_KEY: string;
+  }
+  interface ImportMeta {
+    readonly env: ImportMetaEnv;
+  }
+}
 import { User, Log } from '../types';
 import { Card } from '../components/Card';
 import { Modal } from '../components/Modal';
@@ -29,11 +38,10 @@ export const Admin: React.FC = () => {
 
   const [isSimulating, setIsSimulating] = useState(false);
 
-  const simulateTelemetry = async () => {
+      const simulateTelemetry = async () => {
     if (users.length === 0) return;
     setIsSimulating(true);
     try {
-      // Find a device to simulate for
       const q = query(collection(db, 'devices'), limit(1));
       const unsub = onSnapshot(q, async (snapshot) => {
         unsub();
@@ -42,10 +50,10 @@ export const Admin: React.FC = () => {
           setIsSimulating(false);
           return;
         }
-        
+
         const deviceId = snapshot.docs[0].id;
         const fillLevel = Math.floor(Math.random() * 100);
-        
+
         const response = await fetch('/api/telemetry', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -54,17 +62,21 @@ export const Admin: React.FC = () => {
             fillLevel,
             batteryLevel: Math.floor(Math.random() * 20) + 80,
             temperature: Math.floor(Math.random() * 10) + 20,
-            apiKey: 'your_secret_key_here' // Using the default from .env.example for simulation
+            apiKey: import.meta.env.VITE_TELEMETRY_API_KEY,  // reads from .env — never hardcoded
           })
         });
 
         if (response.ok) {
           await logAction(currentUser!, 'Simulation', `Simulated telemetry for ${deviceId} (Fill: ${fillLevel}%)`);
+        } else {
+          const err = await response.json();
+          console.error('Simulation failed:', err);
+          alert(`Simulation failed: ${err.error}. Check that VITE_TELEMETRY_API_KEY is set.`);
         }
         setIsSimulating(false);
       });
     } catch (error) {
-      console.error("Simulation failed", error);
+      console.error('Simulation failed', error);
       setIsSimulating(false);
     }
   };

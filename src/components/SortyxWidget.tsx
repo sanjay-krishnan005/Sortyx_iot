@@ -1,17 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
-  Bot, 
-  Send, 
-  Sparkles, 
-  User, 
-  Loader2, 
-  X,
-  Maximize2,
-  Minimize2,
-  MessageSquare
+  Bot, Send, Sparkles, Loader2, X, Maximize2, Minimize2, MessageSquare
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { GoogleGenAI } from "@google/genai";
 import { collection, query, where, onSnapshot, orderBy, limit } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
@@ -50,7 +41,6 @@ export const SortyxWidget: React.FC<{ sidebarCollapsed: boolean }> = ({ sidebarC
   const [alerts, setAlerts] = useState<any[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // Fetch context data (same as the page)
   useEffect(() => {
     if (!user || !isOpen) return;
 
@@ -60,7 +50,7 @@ export const SortyxWidget: React.FC<{ sidebarCollapsed: boolean }> = ({ sidebarC
     });
 
     const telemetryQuery = query(
-      collection(db, 'telemetry'), 
+      collection(db, 'telemetry'),
       where('ownerId', '==', user.uid),
       orderBy('timestamp', 'desc'),
       limit(10)
@@ -70,7 +60,7 @@ export const SortyxWidget: React.FC<{ sidebarCollapsed: boolean }> = ({ sidebarC
     });
 
     const alertsQuery = query(
-      collection(db, 'alerts'), 
+      collection(db, 'alerts'),
       where('ownerId', '==', user.uid),
       where('status', '==', 'open')
     );
@@ -87,7 +77,7 @@ export const SortyxWidget: React.FC<{ sidebarCollapsed: boolean }> = ({ sidebarC
 
   useEffect(() => {
     if (isOpen) {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
   }, [messages, isOpen]);
 
@@ -106,30 +96,35 @@ export const SortyxWidget: React.FC<{ sidebarCollapsed: boolean }> = ({ sidebarC
     setIsLoading(true);
 
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-      
       const context = `
         Devices: ${JSON.stringify(devices.map(d => ({ name: d.name, status: d.status })))}
-        Latest Telemetry: ${JSON.stringify(telemetry.map(t => ({ deviceId: t.deviceId, fill: t.fillLevel, bat: t.batteryLevel })))}
-        Open Alerts: ${alerts.length} active alerts.
+        Latest Telemetry: ${JSON.stringify(telemetry.map((t: any) => ({ deviceId: t.deviceId, fill: t.fillLevel, battery: t.batteryLevel })))}
+        Open Alerts: ${alerts.length} active.
       `;
 
-      const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: [{ role: "user", parts: [{ text: `Context: ${context}\n\nUser: ${input}` }] }],
-        config: {
-          systemInstruction: "You are Sortyx AI, a quick-access sensor twin. Be extremely concise and helpful. Focus on real-time data."
-        }
+      // Call our secure server-side proxy — Gemini key never leaves the server
+      const response = await fetch('/api/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ input: userMessage.content, context }),
       });
+
+      const data = await response.json();
 
       setMessages(prev => [...prev, {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: response.text || "Error processing request.",
+        content: data.text || 'Sorry, I could not process that request.',
         timestamp: new Date()
       }]);
     } catch (error) {
-      console.error("AI Error:", error);
+      console.error('AI Error:', error);
+      setMessages(prev => [...prev, {
+        id: (Date.now() + 1).toString(),
+        role: 'assistant',
+        content: 'Connection error. Please try again.',
+        timestamp: new Date()
+      }]);
     } finally {
       setIsLoading(false);
     }
@@ -138,10 +133,10 @@ export const SortyxWidget: React.FC<{ sidebarCollapsed: boolean }> = ({ sidebarC
   if (!user) return null;
 
   return (
-    <div 
+    <div
       className={cn(
-        "fixed bottom-6 z-[60] transition-all duration-300 flex flex-col items-start",
-        sidebarCollapsed ? "left-24" : "left-72"
+        'fixed bottom-6 z-[60] transition-all duration-300 flex flex-col items-start',
+        sidebarCollapsed ? 'left-24' : 'left-72'
       )}
     >
       <AnimatePresence>
@@ -151,41 +146,33 @@ export const SortyxWidget: React.FC<{ sidebarCollapsed: boolean }> = ({ sidebarC
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.9 }}
             className={cn(
-              "bg-brand-purple/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl mb-4 flex flex-col overflow-hidden",
-              isExpanded ? "w-[500px] h-[600px]" : "w-80 h-[450px]"
+              'bg-brand-purple/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl mb-4 flex flex-col overflow-hidden',
+              isExpanded ? 'w-[500px] h-[600px]' : 'w-80 h-[450px]'
             )}
           >
-            {/* Header */}
             <div className="p-4 bg-white/5 border-b border-white/10 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Bot size={18} className="text-brand-accent" />
                 <span className="font-bold text-white text-sm">Sortyx AI Twin</span>
               </div>
               <div className="flex items-center gap-1">
-                <button 
-                  onClick={() => setIsExpanded(!isExpanded)}
-                  className="p-1.5 hover:bg-white/10 rounded-lg text-slate-400 transition-colors"
-                >
+                <button onClick={() => setIsExpanded(!isExpanded)} className="p-1.5 hover:bg-white/10 rounded-lg text-slate-400 transition-colors">
                   {isExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
                 </button>
-                <button 
-                  onClick={() => setIsOpen(false)}
-                  className="p-1.5 hover:bg-white/10 rounded-lg text-slate-400 transition-colors"
-                >
+                <button onClick={() => setIsOpen(false)} className="p-1.5 hover:bg-white/10 rounded-lg text-slate-400 transition-colors">
                   <X size={14} />
                 </button>
               </div>
             </div>
 
-            {/* Messages */}
             <div className="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar">
               {messages.map((msg) => (
-                <div key={msg.id} className={cn("flex", msg.role === 'user' ? "justify-end" : "justify-start")}>
+                <div key={msg.id} className={cn('flex', msg.role === 'user' ? 'justify-end' : 'justify-start')}>
                   <div className={cn(
-                    "max-w-[85%] p-3 rounded-xl text-xs leading-relaxed",
-                    msg.role === 'user' 
-                      ? "bg-brand-primary text-white rounded-tr-none" 
-                      : "bg-white/5 border border-white/10 text-slate-200 rounded-tl-none"
+                    'max-w-[85%] p-3 rounded-xl text-xs leading-relaxed',
+                    msg.role === 'user'
+                      ? 'bg-brand-primary text-white rounded-tr-none'
+                      : 'bg-white/5 border border-white/10 text-slate-200 rounded-tl-none'
                   )}>
                     {msg.content}
                   </div>
@@ -201,7 +188,6 @@ export const SortyxWidget: React.FC<{ sidebarCollapsed: boolean }> = ({ sidebarC
               <div ref={messagesEndRef} />
             </div>
 
-            {/* Input */}
             <div className="p-3 bg-white/5 border-t border-white/10">
               <div className="relative flex items-center gap-2">
                 <input
@@ -225,16 +211,15 @@ export const SortyxWidget: React.FC<{ sidebarCollapsed: boolean }> = ({ sidebarC
         )}
       </AnimatePresence>
 
-      {/* Toggle Button */}
       <motion.button
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
-          "flex items-center gap-2 px-4 py-3 rounded-2xl shadow-xl transition-all duration-300",
-          isOpen 
-            ? "bg-white text-brand-purple" 
-            : "bg-brand-accent text-brand-purple hover:shadow-brand-accent/20"
+          'flex items-center gap-2 px-4 py-3 rounded-2xl shadow-xl transition-all duration-300',
+          isOpen
+            ? 'bg-white text-brand-purple'
+            : 'bg-brand-accent text-brand-purple hover:shadow-brand-accent/20'
         )}
       >
         {isOpen ? <MessageSquare size={20} /> : <Bot size={20} />}

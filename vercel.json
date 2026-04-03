@@ -1,0 +1,13 @@
+{
+  "buildCommand": "vite build",
+  "outputDirectory": "dist",
+  "framework": "vite",
+  "rewrites": [
+    { "source": "/api/health", "destination": "/api/health" },
+    { "source": "/api/telemetry", "destination": "/api/telemetry" },
+    { "source": "/api/telemetry-lorawan", "destination": "/api/telemetry-lorawan" },
+    { "source": "/api/telemetry-dingtek", "destination": "/api/telemetry-dingtek" },
+    { "source": "/api/ai", "destination": "/api/ai" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
